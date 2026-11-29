@@ -175,15 +175,27 @@ final class AudioManager {
     var nextTrackAction: RemoteCommandAction = .nextEpisode
     var previousTrackAction: RemoteCommandAction = .skipBack
     
-    /// When enabled, uses time-domain pitch algorithm for better quality
-    /// and applies a minor speed boost during low-volume segments.
+    /// When enabled, uses the cheaper time-domain pitch algorithm and applies
+    /// a minor speed boost during low-volume segments.
     var skipSilenceEnabled: Bool = false {
         didSet {
-            player.currentItem?.audioTimePitchAlgorithm = skipSilenceEnabled
-                ? .timeDomain
-                : .spectral
+            if let item = player.currentItem {
+                applyTimePitchAlgorithm(to: item)
+            }
             onSkipSilenceChanged?(skipSilenceEnabled)
         }
+    }
+
+    /// The pitch algorithm for playback at a rate other than 1.0. `.spectral`
+    /// is the highest quality. AVPlayerItem defaults to `.timeDomain`, which
+    /// sounds noticeably worse at 1.25x and above, so every new item gets
+    /// this value.
+    var timePitchAlgorithm: AVAudioTimePitchAlgorithm {
+        skipSilenceEnabled ? .timeDomain : .spectral
+    }
+
+    private func applyTimePitchAlgorithm(to item: AVPlayerItem) {
+        item.audioTimePitchAlgorithm = timePitchAlgorithm
     }
     
     // Callback for when media item changes (used by PlayerManager for sync)
@@ -805,6 +817,7 @@ private let isRunningTests = NSClassFromString("XCTestCase") != nil
             "AVURLAssetHTTPHeaderFieldsKey": item.authHeaders!
         ] : nil)
         let playerItem = AVPlayerItem(asset: asset)
+        applyTimePitchAlgorithm(to: playerItem)
 
         // For remote URLs, reduce the preferred buffer before playback starts.
         // The default can be very high on constrained networks, causing long stalls

@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import YourPods
 
@@ -190,6 +191,18 @@ final class CarPlayTrimSilenceTests: XCTestCase {
         XCTAssertTrue(manager.skipSilenceEnabled)
         manager.skipSilenceEnabled = false
         XCTAssertFalse(manager.skipSilenceEnabled)
+    }
+
+    func test_timePitchAlgorithm_followsSkipSilence() {
+        let cases: [(name: String, skipSilence: Bool, want: AVAudioTimePitchAlgorithm)] = [
+            ("normal playback uses the highest quality", false, .spectral),
+            ("skip silence uses time domain", true, .timeDomain),
+        ]
+        for c in cases {
+            let manager = AudioManager()
+            manager.skipSilenceEnabled = c.skipSilence
+            XCTAssertEqual(manager.timePitchAlgorithm, c.want, c.name)
+        }
     }
 
     func test_skipSilenceChanged_firesCallback() {
